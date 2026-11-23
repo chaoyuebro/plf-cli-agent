@@ -11,6 +11,13 @@ plf-cli instrument-list [--root <install-root>] [--pid <pid>] [--out <new-output
 plf-cli instrument-list --asset-type option [--exchange <exchange>] [--commodity <code>]
     [--month <month>] [--offset <N>] [--limit <1..500>] [--snapshot <token>]
     [--root <install-root>] [--pid <pid>] [--out <new-output.json>]
+plf-cli skin-list [--root <install-root>] [--pid <pid>] [--out <new-output.json>]
+plf-cli skin-get [--name <name>] [--root <install-root>] [--pid <pid>] [--out <new-output.json>]
+plf-cli skin-apply --name <name> [--root <install-root>] [--pid <pid>] [--out <new-output.json>]
+plf-cli skin-create --name <name> [--base <name>] --colors <key=#RRGGBB,...> [--no-apply]
+    [--root <install-root>] [--pid <pid>] [--out <new-output.json>]
+plf-cli skin-update --name <name> --colors <key=#RRGGBB,...> [--apply]
+    [--root <install-root>] [--pid <pid>] [--out <new-output.json>]
 plf-cli history --contract <contract> --period <规范分钟周期|1d|1w|1mo>
     --start <yyyymmdd> --end <yyyymmdd>
     [--timeout <1..600>] [--root <install-root>] [--pid <pid>]
@@ -49,6 +56,42 @@ plf-cli run --source <source.fml> --name <internal-name>
 `data.cleanup.data.deleted != true` 时，可对响应中同一个已知终态 `job_id` 补调用一次 `job-delete`。
 `history` / `indicator` 的 ID 位于 `data.job_id`；服务端返回 `JOB_NOT_FOUND` 表示该作业已不存在，无须重试。
 不得提交新任务或自行列举、清理其他任务；权限拒绝时按账号权限拒绝规则停止业务调用。
+
+## 皮肤命令
+
+使用正在运行的 EJClient。先检查 `version.data` 与 `status.data.status` 均提供 `skin_implemented=true` 和 `skin_version=1`，锁定已确认的 `--root` 和 `--pid`。皮肤命令要求已登录且账号具有 `EJP_PLF_CLI` 权限，无需行情连接。能力不支持返回 `SKIN_UNSUPPORTED`（退出码 32）；账号权限以操作返回的 `PERMISSION_DENIED` 为准，`status` 可以在未登录时探测能力。
+
+- `skin-list` 返回 `data.skins` 与 `data.current`。每项含 `name`、`type`（`system` 或 `custom`）和 `selected`。
+- `skin-get` 返回 `data.skin` 和 `data.colors`，后者每项含 `key`、`display_name` 和 `value`。以返回的颜色目录为准，按精确名称和键值调用。目标或颜色对应关系有歧义时先让用户明确。
+- `skin-create` 复制指定 `--base` 或当前方案，默认保存并切换；仅保存时传 `--no-apply`。新名称须唯一、可无损转换到客户端字符集，转换后最多 64 字节。
+- `skin-update` 批量修改已有自定义方案的指定颜色；只在用户同时要求切换时传 `--apply`。当前是系统方案且用户要求改色时，用 `skin-create` 创建副本。
+- `skin-apply`、`skin-create` 和 `skin-update` 回显 `data.target`、`data.current`、`data.changed` 和 `data.persisted`。重复切换或其他无变化请求成功返回，两个布尔字段均为 `false`。
+
+PowerShell 传入完整的带引号配色参数，例如 `--colors 'DiSe=#19212E,ZiFuXianShi=#DCE6F0'`。CLI 先校验格式，客户端校验合法键。收到 `SKIN_UNKNOWN_COLOR_KEY` 时，整批未写入，应重新查询颜色目录并使用实际返回的键。颜色操作不消耗历史行情及指标取数额度。
+
+| 错误码 | 处理 |
+| --- | --- |
+| `SKIN_TIMEOUT` | 服务端确认请求在执行前已取消。可对同一 PID 重发原请求一次。 |
+| `SKIN_RESULT_UNKNOWN` | 用同一 PID 的 `skin-list`、`skin-get` 核对目标方案、指定颜色和预期选中项。核对只能说明当前状态。即使目标状态暂时未出现，也不得自动重发写请求。 |
+| `SKIN_BUSY` | 待执行槽已满，本请求未入队。核实查询遇到此码时每隔 500 ms 重试，最多两次，仍无法核实时保留结果未知。 |
+| `SKIN_SETTINGS_BUSY` | 系统设置窗口占用，写请求被拒绝。提示关闭窗口后再提交，查询仍可执行。 |
+
+### PowerShell 示例
+
+以下命令使用 `paths.ps1` 提供的 `$Cli`、`$RootArgs`，以及已确认的 `$ClientPid`。
+
+```powershell
+$target = $RootArgs + @('--pid', [string]$ClientPid)
+& $Cli version
+& $Cli status @target
+& $Cli skin-list @target
+& $Cli skin-get @target
+& $Cli skin-apply @target --name '典雅深灰'
+& $Cli skin-create @target --base '典雅深灰' --name '我的深灰' --colors 'DiSe=#19212E,ZiFuXianShi=#DCE6F0'
+& $Cli skin-update @target --name '我的深灰' --colors 'DiSe=#151B26'
+```
+
+执行写命令前以当前客户端返回的方案名和颜色键为准。只想保存新方案时，在 `skin-create` 命令末尾加 `--no-apply`。客户端或 CLI 未声明皮肤能力时，提示更新对应程序，停止皮肤操作。设置已打开时，关闭设置窗口后才能执行写命令。
 
 ## 当前挂牌期权目录
 

@@ -1,4 +1,4 @@
 interface:
-  display_name: "盘立方公式、指标取数与回测"
-  short_description: "获取历史行情与策略逐根指标值，生成修复公式，按单组参数回测调参"
-  default_prompt: "Use $plf-cli-agent to retrieve historical bars or per-bar numeric outputs from a registered formula for my contract, period and dates; generate, compile or backtest formulas only when requested, run one explicit parameter set at a time, and never use optimize or grid expansion."
+  display_name: "盘立方皮肤、公式、指标取数与回测"
+  short_description: "管理盘立方皮肤，获取历史行情与策略指标值，生成修复公式并按单组参数回测"
+  default_prompt: "用 $plf-cli-agent 查看盘立方当前皮肤和可用方案，或获取历史行情与策略指标值、生成公式及运行回测。"
