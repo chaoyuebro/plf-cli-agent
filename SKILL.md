@@ -488,6 +488,20 @@ ASCII 空格，例如 `ZCE AP IDX`、`ZCE AP MI`、`ZCE AP 610`、`DCE LG 2611`�
 导出路径必须尚不存在；标准输出为空时检查目标 CSV 是否创建、非空且包含表头和数据行，不能据此
 宣称 `report-export` 未实现。CSV 是数据附件，不能替代资金曲线图；未要求 CSV 时不调用 `report-export`。
 
+## 盘立方指数取数
+
+盘立方指数支持历史 K 线和已加载策略的逐根输出。解析到指数后，把目录返回的完整 key 原样交给
+历史或指标命令。指数回测返回 INDEX_BACKTEST_UNSUPPORTED，退出 32。
+
+使用 contract-catalog.ps1 -Action Resolve -AssetType index -Query <指数显示名或完整 key>，
+可显式查询当前客户端的指数目录。自动模式识别完整 EJIA key、以「指数」结尾或以「盘立方」开头的名称。
+只输入「能化」时沿用原有解析，可改用「能化指数」或完整 key。自动模式下「螺纹钢指数」先查一次指数目录，
+未命中后继续按期货 IDX 规则解析。自定义 IndexName 后，可用显式模式解析不符合自动预筛的完整显示名。
+
+CLI status 的指数能力位在 status.data.status.index_catalog_implemented 和
+status.data.status.index_catalog_version。遇到 INDEX_CATALOG_EMPTY 时原样转达客户端提示。
+完整接口与错误码见[指数目录命令](references/cli-commands.md#盘立方指数目录)。
+
 ## 当前挂牌期权单合约
 
 用户明确查询期权时，使用 `scripts/contract-catalog.ps1 -Action Resolve -AssetType option`。

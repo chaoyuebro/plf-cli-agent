@@ -52,3 +52,19 @@ scripts\contract-catalog.ps1 -Action Resolve -Query <用户输入> -OutFile <全
 - 不读取 `all_contract.dat`、`hot_contract_list.dat`，也不维护额外学习缓存。
 - 修改解析逻辑后至少验证：股票中文名、完整股票 key、股票旧显示代码、期货两段 key、
   指数、主连、ZCE 三位/四位月份、非 ZCE 四位月份、完整三段式和未知名称。
+
+## 盘立方指数解析
+
+显式查询使用 contract-catalog.ps1 -Action Resolve -AssetType index -Query <显示名或完整 key>，
+可带 -ClientPid。若省略 -Action 或使用 -Action Ensure，返回 INVALID_INSTRUMENT_REQUEST、退出 10，
+提示为 Explicit index resolution requires -Action Resolve.。显式指数请求不接受
+-Exchange、-Commodity、-Month、-CallPut、-StrikePrice。“确保目录”命令仍用于默认目录。
+
+自动模式只对完整三段式 EJIA key、以「指数」结尾或以「盘立方」开头的名称查询指数目录。
+脚本比较完整 key 时折叠空白、忽略大小写，并原样返回目录里的规范 key。
+名称先按原文精确匹配，再尝试去掉末尾一个「指数」。同名多条时返回候选。
+自定义 IndexName 后，自动模式预筛之外的显示名可用显式模式查询。
+
+显式模式直接返回目录错误。自动模式中，目录未命中的普通名称继续既有解析，例如「螺纹钢指数」
+仍可解析为期货 IDX。完整 EJIA key 在非空目录中未命中返回 INDEX_NOT_IN_LOADED_CATALOG。
+指数目录不可用与合约未命中的错误码不同，见[指数目录命令](cli-commands.md#盘立方指数目录)。

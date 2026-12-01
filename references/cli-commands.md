@@ -93,6 +93,30 @@ $target = $RootArgs + @('--pid', [string]$ClientPid)
 
 执行写命令前以当前客户端返回的方案名和颜色键为准。只想保存新方案时，在 `skin-create` 命令末尾加 `--no-apply`。客户端或 CLI 未声明皮肤能力时，提示更新对应程序，停止皮肤操作。设置已打开时，关闭设置窗口后才能执行写命令。
 
+## 盘立方指数目录
+
+plf-cli instrument-list --asset-type index 实时列出当前客户端 YJZS 板块已加载的盘立方指数，
+可用 --pid 固定客户端。目录请求只接受 asset_type，不接受期权筛选和分页参数。
+响应的 data.schema 为 plf-instrument-catalog/1，data.asset_type 为 index，data.scope 为
+loaded_contracts，同时返回 count、instruments 和 selected_pid。每个条目包含 asset_type、name 和 key。
+
+plf-cli version 的 data.index_catalog_implemented 应为 true，data.index_catalog_version 应为 1。
+plf-cli status 的对应字段位于 status.data.status.index_catalog_implemented 和
+status.data.status.index_catalog_version。CLI 在发送目录 IPC 前检查客户端能力。
+
+| 错误码 | 退出码 | 含义 |
+| --- | --- | --- |
+| INVALID_INSTRUMENT_REQUEST | 10 | 指数目录带有额外参数，或显式指数解析参数无效 |
+| INDEX_CATALOG_UNSUPPORTED | 32 | 所选客户端缺少兼容的指数目录能力 |
+| INDEX_CATALOG_EMPTY | 3 | 客户端目录尚未就绪或没有有效指数条目 |
+| INDEX_NOT_IN_LOADED_CATALOG | 3 | 解析脚本在已加载的非空指数目录中未找到匹配 |
+| INDEX_BACKTEST_UNSUPPORTED | 32 | 指数支持取数及已加载策略输出 |
+
+INDEX_CATALOG_UNSUPPORTED、INDEX_CATALOG_EMPTY、INDEX_NOT_IN_LOADED_CATALOG 和
+INDEX_BACKTEST_UNSUPPORTED 指数错误均为 retryable=false。退出 3 时读取 CLI 的 error.code，
+或解析脚本的 code。若为 INDEX_CATALOG_EMPTY，必须原样转达服务端提示，不能改写为「标的不存在」。
+直接取数请求若提交未加载的合约或非规范 key，则返回现有 CONTRACT_NOT_FOUND。
+
 ## 当前挂牌期权目录
 
 不传新增参数时，`instrument-list` 仍返回原来的期货品种和股票目录。

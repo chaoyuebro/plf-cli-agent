@@ -3,7 +3,7 @@ param(
     [string]$Action = 'Ensure',
     [string]$Query = '',
     [string]$OutFile = '',
-    [ValidateSet('', 'option')][string]$AssetType = '',
+    [ValidateSet('', 'option', 'index')][string]$AssetType = '',
     [string]$Exchange = '',
     [string]$Commodity = '',
     [string]$Month = '',
@@ -199,6 +199,119 @@ function Write-OptionResolution {
 
 $OptionRequested = $AssetType -eq 'option' -or $Exchange -or $Commodity -or $Month -or $CallPut -or $StrikePrice -or
     $Query -match '\||\u671f\u6743|\u8ba4\u8d2d|\u8ba4\u6cbd|\u770b\u6da8|\u770b\u8dcc|[0-9]\s*[CP\u8d2d\u6cbd]\s*[0-9]'
+
+if ($AssetType -eq 'index') {
+    $invalidIndexRequest = if ($Action -ne 'Resolve') {
+        'Explicit index resolution requires -Action Resolve.'
+    } elseif ($PSBoundParameters.ContainsKey('Exchange') -or $PSBoundParameters.ContainsKey('Commodity') -or
+        $PSBoundParameters.ContainsKey('Month') -or $PSBoundParameters.ContainsKey('CallPut') -or
+        $PSBoundParameters.ContainsKey('StrikePrice')) {
+        'Index resolution does not accept exchange/commodity/month/call-put/strike filters.'
+    }
+    if ($invalidIndexRequest) {
+        Write-JsonResult ([ordered]@{
+            status = 'error'; code = 'INVALID_INSTRUMENT_REQUEST'; message = $invalidIndexRequest
+        })
+        exit 10
+    }
+}
+
+$Query = $Query.Trim()
+$KeyParts = @($Query -split '\s+' | Where-Object { $_ })
+$IndexSuffix = -join @([char]0x6307, [char]0x6570)
+# Existing option lookups can use filters alone.
+if ($Action -eq 'Resolve' -and $Query.Length -eq 0 -and ($AssetType -eq 'index' -or -not $OptionRequested)) {
+    Write-JsonResult ([ordered]@{
+        status = 'error'; code = 'EMPTY_INSTRUMENT_QUERY'; message = 'Resolve requires a non-empty query.'
+    })
+    exit 10
+}
+
+$IsIndexKey = $KeyParts.Count -eq 3 -and $KeyParts[0] -ieq 'EJIA'
+$IndexPrefix = -join @([char]0x76D8, [char]0x7ACB, [char]0x65B9)
+$HasIndexPrefix = $Query.StartsWith($IndexPrefix, [StringComparison]::Ordinal)
+$HasIndexSuffix = $Query.EndsWith($IndexSuffix, [StringComparison]::Ordinal)
+
+function Find-IndexMatches([object[]]$Instruments, [string]$Name, [string]$NormalizedKey) {
+    if ($NormalizedKey) {
+        return $Instruments | Where-Object { [string]$_.key -ieq $NormalizedKey }
+    }
+    $matchesByName = @($Instruments | Where-Object { [string]$_.name -ceq $Name })
+    if ($matchesByName.Count -eq 0 -and $Name.EndsWith($IndexSuffix, [StringComparison]::Ordinal)) {
+        $indexBaseName = $Name.Substring(0, $Name.Length - $IndexSuffix.Length).Trim()
+        $matchesByName = @($Instruments | Where-Object { [string]$_.name -ceq $indexBaseName })
+    }
+    return $matchesByName
+}
+
+function Resolve-IndexCatalog {
+    $temporary = Join-Path ([IO.Path]::GetTempPath()) ('plf-index-' + [Guid]::NewGuid().ToString('N') + '.json')
+    try {
+        $arguments = @('instrument-list') + $RootArgs + @('--asset-type', 'index')
+        if ($ClientPid -gt 0) { $arguments += @('--pid', [string]$ClientPid) }
+        $stdout = & $Cli @arguments --out $temporary
+        $cliExitCode = $LASTEXITCODE
+        if ([IO.File]::Exists($temporary)) {
+            $reply = [IO.File]::ReadAllText($temporary, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        } elseif ($stdout) {
+            $reply = ($stdout -join [Environment]::NewLine) | ConvertFrom-Json
+        } else {
+            throw 'CLI did not return an index catalog response.'
+        }
+        if (-not $reply.success) {
+            if (-not $reply.error.code -or $cliExitCode -eq 0) { throw 'Invalid index catalog error response.' }
+            return @{
+                exitCode = $cliExitCode
+                result = [ordered]@{status='error'; code=[string]$reply.error.code;
+                    message=[string]$reply.error.message; retryable=($reply.error.retryable -eq $true);
+                    asset_type='index'; query=$Query}
+            }
+        }
+
+        $catalog = $reply.data
+        $selectedPid = 0
+        if ($cliExitCode -ne 0 -or $catalog.schema -cne 'plf-instrument-catalog/1' -or
+            $catalog.asset_type -cne 'index' -or $catalog.scope -cne 'loaded_contracts' -or
+            -not [int]::TryParse([string]$catalog.selected_pid, [ref]$selectedPid) -or
+            $selectedPid -le 0 -or ($ClientPid -gt 0 -and $selectedPid -ne $ClientPid) -or
+            $catalog.instruments -isnot [array]) { throw 'Invalid index catalog response.' }
+        $instruments = @($catalog.instruments)
+        if ($catalog.count -isnot [ValueType] -or $catalog.count -ne $instruments.Count -or
+            $instruments.Count -eq 0) { throw 'Invalid index catalog count.' }
+        foreach ($item in $instruments) {
+            if ($item.asset_type -cne 'index' -or $item.name -isnot [string] -or $item.key -isnot [string] -or
+                [string]::IsNullOrWhiteSpace($item.name) -or [string]::IsNullOrWhiteSpace($item.key)) {
+                throw 'Invalid index instrument.'
+            }
+        }
+
+        $normalizedKey = if ($IsIndexKey) { $KeyParts -join ' ' }
+        $hits = @(Find-IndexMatches $instruments $Query $normalizedKey)
+        if ($hits.Count -eq 1) {
+            return @{exitCode=0; result=[ordered]@{status='resolved'; asset_type='index';
+                query=$Query; name=$hits[0].name; key=$hits[0].key; selected_pid=$selectedPid}}
+        }
+        if ($hits.Count -gt 1) {
+            return @{exitCode=2; result=[ordered]@{status='ambiguous'; asset_type='index';
+                query=$Query; count=$hits.Count; candidates=$hits; selected_pid=$selectedPid}}
+        }
+        return @{exitCode=3; result=[ordered]@{status='not_found'; code='INDEX_NOT_IN_LOADED_CATALOG';
+            asset_type='index'; query=$Query; candidates=@(); selected_pid=$selectedPid; retryable=$false;
+            message='No matching index was found in the loaded catalog.'}}
+    } catch {
+        return @{exitCode=32; result=[ordered]@{status='error'; code='INDEX_CATALOG_QUERY_FAILED';
+            asset_type='index'; query=$Query; message=$_.Exception.Message}}
+    } finally {
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    }
+}
+
+if ($Action -eq 'Resolve' -and $AssetType -eq 'index') {
+    $indexResolution = Resolve-IndexCatalog
+    Write-JsonResult $indexResolution.result
+    exit $indexResolution.exitCode
+}
+
 if ($Action -eq 'Resolve' -and $OptionRequested) { Write-OptionResolution }
 
 [IO.Directory]::CreateDirectory($UserDataDir) | Out-Null
@@ -280,16 +393,6 @@ if ($Action -eq 'Ensure') {
     exit 0
 }
 
-$Query = $Query.Trim()
-if ($Query.Length -eq 0) {
-    Write-JsonResult ([ordered]@{
-        status = 'error'
-        code = 'EMPTY_INSTRUMENT_QUERY'
-        message = 'Resolve requires a non-empty query.'
-    })
-    exit 10
-}
-
 $Items = @($Cache.instruments)
 $FutureItems = @($Items | Where-Object { [string]$_.asset_type -eq 'future' })
 $StockItems = @($Items | Where-Object { [string]$_.asset_type -eq 'stock' })
@@ -343,10 +446,19 @@ function Write-FutureChoices([string]$InputQuery, [object]$Future) {
     })
 }
 
-$IndexSuffix = -join @([char]0x6307, [char]0x6570)
 $MainContinuousSuffix = -join @([char]0x4E3B, [char]0x8FDE)
 $MainForceSuffix = -join @([char]0x4E3B, [char]0x529B)
 $ContinuousSuffix = -join @([char]0x8FDE, [char]0x7EED)
+
+$indexResolution = $null
+if ($IsIndexKey -or $HasIndexSuffix -or $HasIndexPrefix) {
+    $indexResolution = Resolve-IndexCatalog
+    if ($indexResolution.exitCode -in @(0, 2) -or
+        ($IsIndexKey -and $indexResolution.result.code -in @('INDEX_CATALOG_EMPTY', 'INDEX_NOT_IN_LOADED_CATALOG'))) {
+        Write-JsonResult $indexResolution.result
+        exit $indexResolution.exitCode
+    }
+}
 
 # A complete stock ContractID is the only accepted direct stock key.
 $ExactStockKey = @($StockItems | Where-Object { [string]$_.key -ieq $Query })
@@ -368,7 +480,6 @@ if ($ExactStockName.Count -eq 1) {
 }
 
 # Validate or normalize an already complete three-part future key.
-$KeyParts = @($Query -split '\s+' | Where-Object { $_ })
 if ($KeyParts.Count -eq 3) {
     $BaseKey = $KeyParts[0].ToUpperInvariant() + ' ' + $KeyParts[1].ToUpperInvariant()
     $KeyFuture = @(Find-Future $BaseKey $FutureItems $Seed)
@@ -503,6 +614,12 @@ $Candidates = @($Items | Where-Object {
 } | Select-Object -First 10 | ForEach-Object {
     [ordered]@{ asset_type = [string]$_.asset_type; name = [string]$_.name; key = [string]$_.key }
 })
+
+if ($indexResolution -and $indexResolution.result.code -eq 'INDEX_CATALOG_EMPTY' -and
+    $HasIndexPrefix -and $Candidates.Count -eq 0 -and $ExactStockName.Count -le 1 -and $ExactFuture.Count -le 1) {
+    Write-JsonResult $indexResolution.result
+    exit $indexResolution.exitCode
+}
 
 Write-JsonResult ([ordered]@{
     status = $(if ($ExactStockName.Count -gt 1 -or $ExactFuture.Count -gt 1 -or $Candidates.Count -gt 0) { 'ambiguous' } else { 'not_found' })
