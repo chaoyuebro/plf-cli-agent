@@ -3,6 +3,7 @@
 - [通用调用和响应](cli-runtime.md)
 - [公式编写与注册](compile.md)
 - [图表加载](chart-load.md)
+- [分屏工作区加载](workspace-load.md)
 - [策略回测与顺序调参](backtest.md)
 - [回测资金曲线](equity-curve.md)
 - [历史行情和指标值](history-data.md)

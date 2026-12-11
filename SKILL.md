@@ -19,6 +19,7 @@ description: 使用盘立方 CLI 编写、编译和加载公式，运行策略�
 | --- | --- |
 | 写、改或编译公式 | [公式编写与注册](references/compile.md)。先读[语法红线](references/formula-functions.md#语法红线)，按需查函数签名和[策略](references/examples-strategies.md)、[指标](references/examples-indicators.md)案例。 |
 | 把已注册策略挂到指定合约图 | [图表加载](references/chart-load.md)。新公式先成功注册，再用响应里的实际注册名和原 PID 加载。 |
+| 新建分屏工作区并逐格加载已注册策略 | [分屏工作区加载](references/workspace-load.md)。按布局新建标签页，一格一份已注册公式。 |
 | 单次回测或多轮调参 | [回测](references/backtest.md)。每轮一组参数，先验证 `doctor.data.ready_for_backtest`。 |
 | 画资金曲线 | [资金曲线](references/equity-curve.md)。用真实权益序列和 `scripts/verify_render.js`，按专节交付。 |
 | 取历史 K 线 / 指标值 | [历史取数](references/history-data.md)。包括双方能力、周期、额度、响应校验和清理。 |
