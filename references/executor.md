@@ -19,7 +19,7 @@
 ## 输入与身份
 
 - 已注册公式使用其最终**内部简称**（编译响应的 `data.name`），不是中文显示名称。只管理已有公式时不重新编译；新公式必须先确认编译响应的 `runtime_registered == true`。
-- 合约按[标的解析](contract-resolution.md)取得当前盘立方规范 key，不能猜月份；周期按[CLI 周期规则](cli-commands.md#周期规则)规范化并核对 `status.data.status.supported_periods`。添加前让用户明确公式、合约、周期；冲突或歧义时先询问。
+- 合约按[标的解析](contract-resolution.md)取得当前盘立方规范 key，不能猜月份；周期按[CLI 周期规则](history-data.md#周期规则)规范化并核对 `status.data.status.supported_periods`。添加前让用户明确公式、合约、周期；冲突或歧义时先询问。
 - `--params` 是单个 `Name=Value,...` 数值对象，只覆盖已注册公式声明的可用参数；未要求覆盖就省略。不因已有任务参数不同而自动替换或删除。
 - `executor_id` 是当前执行器会话中的任务身份，`operation_id` 是一次写操作的回执身份；两者不能互换。会话变化后旧 `executor_id` 失效，先重新 `executor-list`，不要沿用旧 ID 改写任务。
 
@@ -53,7 +53,7 @@ executor-request-status --request <operation_id>
 
 ## 账号权限
 
-遇到 `error.code == "PERMISSION_DENIED"`，按[CLI 权限拒绝处理](cli-commands.md#账号权限拒绝)停止。
+遇到 `error.code == "PERMISSION_DENIED"`，按[CLI 权限拒绝处理](cli-runtime.md#账号权限拒绝)停止。
 能力检查成功不等于账号已获授权；不要继续查询回执、停止或删除任务来规避门禁。
 保留已知 `executor_id`、`operation_id`，不宣称之前受理的操作被撤销；授权恢复且用户要求继续时先查状态。
 

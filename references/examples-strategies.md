@@ -15,6 +15,25 @@
 3. 只改信号条件与参数，**不要改动结构骨架**——这是最容易被编译器接受的部分。
 4. 需要未在本文件出现的函数时，先回 `formula-functions.md` 核对签名。
 
+## 编译后加载到工作区
+
+以下示例将已经写好的 `TrendBreakout_MM.fml` 加载到指定合约的 5 分钟 K 线图。`$Root`、`$ClientPid`、`$PlfCli` 和 `$Source` 使用本轮已确认的值，三个输出变量每次均指向各自全新的临时 JSON 路径。
+
+```powershell
+& $PlfCli @('compile', '--root', $Root, '--pid', $ClientPid, '--source', $Source, '--name', 'TrendBreakout_MM', '--chart', 'main', '--out', $CompileJson)
+$compiled = Get-Content -LiteralPath $CompileJson -Raw -Encoding UTF8 | ConvertFrom-Json
+if (!$compiled.success -or !$compiled.data.runtime_registered) { throw '公式未完成注册' }
+
+& $PlfCli @('chart-load', '--root', $Root, '--pid', $ClientPid, '--formula', $compiled.data.name, '--contract', $Contract, '--period', '5m', '--out', $LoadJson)
+$loaded = Get-Content -LiteralPath $LoadJson -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($loaded.error.code -in @('CHART_LOAD_PENDING', 'CHART_LOAD_RESULT_UNKNOWN')) {
+    & $PlfCli @('chart-load-status', '--root', $Root, '--pid', $loaded.data.selected_pid, '--request', $loaded.data.operation_id, '--out', $StatusJson)
+    $loaded = Get-Content -LiteralPath $StatusJson -Raw -Encoding UTF8 | ConvertFrom-Json
+}
+```
+
+若状态为 `queued` 或 `executing`，用同一 PID 和操作 ID 续查，每次使用新的输出路径。读取终态后按技能约定清理本轮临时 JSON。
+
 ## 案例索引
 
 | # | 简称 | 类别 | 核心逻辑 | 关键函数 |

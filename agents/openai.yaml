@@ -1,4 +1,4 @@
 interface:
-  display_name: "盘立方皮肤、公式、指标取数与回测"
-  short_description: "管理盘立方皮肤，获取历史行情与策略指标值，生成修复公式并按单组参数回测"
-  default_prompt: "用 $plf-cli-agent 查看盘立方当前皮肤和可用方案，或获取历史行情与策略指标值、生成公式及运行回测。"
+  display_name: "盘立方皮肤、持仓与策略"
+  short_description: "管理盘立方皮肤，查询持仓及指标值，生成和修复公式并运行策略回测"
+  default_prompt: "用 $plf-cli-agent 查看盘立方当前皮肤和可用方案，或者查询持仓和指标、生成公式与回测。"

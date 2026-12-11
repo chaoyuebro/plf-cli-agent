@@ -5,6 +5,8 @@
     "IDX": ["指数", "指数合约", "指数连续", "指数主力", "指数主连"],
     "MI": ["主连", "主力", "主力合约", "主连合约", "连续", "连续合约", "主力连续", "主连指数"]
   },
+  "domesticExchanges": ["DCE", "ZCE", "SHFE", "INE", "CZCE", "CFFEX", "SSE", "SZSE", "GFEX"],
+  "foreignContractRule": "外盘品种只有主连(MI)，无指数(IDX)和具体月份合约",
   "exchangeAliases": {
     "ZCE": ["郑商所", "郑州", "郑州商品交易所"],
     "DCE": ["大商所", "大连", "大连商品交易所"],
