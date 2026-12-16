@@ -2,6 +2,24 @@
 
 用户要求在客户端 K 线主图添加可保存的原生画线时使用 `chart-draw`。只问支撑压力如何判断时先回答问题。要用公式逐根输出指标线时走[公式编写](compile.md)，要画回测权益曲线时走[资金曲线](equity-curve.md)。
 
+## 当前窗格只读查询
+
+用户只问当前合约、周期或窗格状态时，只查询并回答。用户要求画在当前图上时，提交前必须先查询。明确指定其他合约或周期的画线仍按原有目标选择流程处理。全程不截图。
+
+按[通用调用](cli-runtime.md)确认安装目录和 PID。检查 CLI 的 `version.data` 和客户端的 `status.data.status` 都有 `chart_current_implemented=true`、`chart_current_version=1`。缺失或返回 `CHART_CURRENT_UNSUPPORTED` 时提示升级对应组件并停止，不盲画。
+
+```powershell
+$Current = @('chart-current','--pid',"$ClientPid") + $RootArgs + @('--out',$CurrentOutput)
+& $Cli @Current
+```
+
+每次调用使用新的输出路径。命令成功仅表示已取得快照。读取 `data.contract`、`period`、`chart_type`、`mode`、`minimized`、`visible`、`data_ready`，空值表示无法取得。分时图没有 K 线周期，可能同时处于回放。即使数据已就绪，窗口最小化时也不能提交。
+
+- 当前图画线仅在查询成功且 `data.drawing_allowed=true` 时提交。沿用同一 PID 和安装目录，省略 `contract` 和 `period`。快照不锁定目标，执行时可能已切换窗格，最终按画线回执反馈。
+- 仅当 `data.reason=CHART_NOT_READY` 时每秒重新查询一次，从首次等待起最多 30 秒。到期停止，不提交画线。若原因变化，立即按新结果处理。
+- `CHART_MINIMIZED` 提示恢复窗口，`CHART_NOT_VISIBLE` 提示显示图表，`CHART_EMPTY_VIEW` 说明当前可见区间没有有效 K 线。以上均立即停止，不轮询、不提交。
+- 分时、训练、复盘、推演、外部数据、无有效行情窗格等其他阻断情况按 `reason` 说明原因并停止。查询失败或超时也停止，不切换页面，不创建标签，不调用画线。
+
 ## 确认目标
 
 - 按[通用调用](cli-runtime.md)核对安装目录、客户端 PID 和权限。CLI 的 `version.data` 及客户端的 `status.data.status` 都须有 `chart_draw_implemented=true`、`chart_draw_version=1`。缺失或返回 `CHART_DRAW_UNSUPPORTED` 时说明哪一端需要更新，停止提交。

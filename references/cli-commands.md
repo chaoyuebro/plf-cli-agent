@@ -2,6 +2,7 @@
 
 - [通用调用和响应](cli-runtime.md)
 - [公式编写与注册](compile.md)
+- [当前窗格只读查询（`chart-current`）](chart-draw.md#当前窗格只读查询)
 - [智策画线与结果查询（`chart-draw`、`chart-draw-status`）](chart-draw.md)
 - [图表加载](chart-load.md)
 - [分屏工作区加载](workspace-load.md)
