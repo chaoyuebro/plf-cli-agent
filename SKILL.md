@@ -1,11 +1,11 @@
 ---
 name: plf-cli-agent
-description: 使用盘立方 CLI 编写、编译和加载公式，运行策略回测，查询历史行情、指标值与持仓，解析合约，管理皮肤、预警和后台执行器。首次使用自动发现盘立方安装目录。
+description: 使用盘立方 CLI 在 K 线图上画支撑压力线、趋势线和指定线段，编写、编译和加载公式，运行策略回测，查询历史行情、指标值与持仓，解析合约，管理皮肤、预警和后台执行器。首次使用自动发现盘立方安装目录。
 ---
 
 # 盘立方 CLI
 
-使用当前运行中的盘立方客户端编写、注册和加载公式，执行回测，读取行情、指标和持仓，管理皮肤、预警及后台执行器。
+使用当前运行中的盘立方客户端进行智策画线，编写、注册和加载公式，执行回测，读取行情、指标和持仓，管理皮肤、预警及后台执行器。
 
 ## 启动和客户端身份
 
@@ -18,6 +18,7 @@ description: 使用盘立方 CLI 编写、编译和加载公式，运行策略�
 | 用户任务 | 入口与取用说明 |
 | --- | --- |
 | 写、改或编译公式 | [公式编写与注册](references/compile.md)。先读[语法红线](references/formula-functions.md#语法红线)，按需查函数签名和[策略](references/examples-strategies.md)、[指标](references/examples-indicators.md)案例。 |
+| 在 K 线主图画支撑、压力、趋势线或指定坐标的线 | [智策画线](references/chart-draw.md)。用 `chart-draw` 添加原生画线，按请求 ID 核对新增和跳过结果。 |
 | 把已注册策略挂到指定合约图 | [图表加载](references/chart-load.md)。新公式先成功注册，再用响应里的实际注册名和原 PID 加载。 |
 | 新建分屏工作区并逐格加载已注册策略 | [分屏工作区加载](references/workspace-load.md)。按布局新建标签页，一格一份已注册公式。 |
 | 单次回测或多轮调参 | [回测](references/backtest.md)。每轮一组参数，先验证 `doctor.data.ready_for_backtest`。 |
